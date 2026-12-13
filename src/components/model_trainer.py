@@ -73,7 +73,7 @@ MODEL_TRAINER_CONFIG = {
         "model_path": os.path.join(
             "models",
             "stroke",
-            "best_model.pkl"
+            "best_classification_model.pkl"
         ),
         "average": "binary",
         "primary_metric": "f1_score",
@@ -84,7 +84,7 @@ MODEL_TRAINER_CONFIG = {
         "model_path": os.path.join(
             "models",
             "diabetes",
-            "best_model.pkl"
+            "best_classification_model.pkl"
         ),
         "average": "binary",
         "primary_metric": "f1_score",

@@ -1,18 +1,25 @@
+
+import argparse
 import sys
 
 from src.components.data_ingestion import DataIngestion
 from src.components.data_transformation import DataTransformation
 from src.components.ensemble_trainer import EnsembleTrainer
+from src.exception import CustomException
+from src.logger import logging
+
+
+ALL_MODULES = ["diabetes", "stroke", "mental_health"]
 
 
 def run_ensemble(module_name):
 
     try:
+        logging.info(
+            f"Starting ensemble pipeline for {module_name}"
+        )
 
-        # ==============================================
         # STEP 1: DATA INGESTION
-        # ==============================================
-
         ingestion = DataIngestion(
             module_name=module_name
         )
@@ -21,11 +28,7 @@ def run_ensemble(module_name):
             ingestion.initiate_data_ingestion()
         )
 
-
-        # ==============================================
         # STEP 2: DATA TRANSFORMATION
-        # ==============================================
-
         transformation = DataTransformation(
             module_name=module_name
         )
@@ -37,11 +40,7 @@ def run_ensemble(module_name):
             )
         )
 
-
-        # ==============================================
         # STEP 3: ENSEMBLE TRAINING
-        # ==============================================
-
         trainer = EnsembleTrainer(
             module_name=module_name
         )
@@ -55,32 +54,43 @@ def run_ensemble(module_name):
             )
         )
 
-
-        print("\n")
+        print("\n" + "=" * 60)
+        print(f"MODULE: {module_name}")
+        print(f"FINAL BEST MODEL: {best_name}")
+        print(f"FINAL F1 SCORE: {best_score:.4f}")
         print("=" * 60)
 
-        print(
-            f"FINAL BEST MODEL: {best_name}"
+        logging.info(
+            f"Ensemble pipeline completed for {module_name}"
         )
 
-        print(
-            f"FINAL F1 SCORE: {best_score:.4f}"
-        )
-
-        print("=" * 60)
-
+        return best_name, best_score, results
 
     except Exception as e:
-
-        print(
-            f"ERROR: {str(e)}"
+        logging.error(
+            f"Ensemble pipeline failed for {module_name}: {str(e)}"
         )
-
-        raise
+        raise CustomException(e, sys)
 
 
 if __name__ == "__main__":
 
-    module = "diabetes"
+    parser = argparse.ArgumentParser(
+        description="Run ensemble training for a project module."
+    )
 
-    run_ensemble(module)
+    parser.add_argument(
+        "--module",
+        type=str,
+        default="diabetes",
+        choices=ALL_MODULES + ["all"],
+        help="Select diabetes, stroke, mental_health or all"
+    )
+
+    args = parser.parse_args()
+
+    if args.module == "all":
+        for module in ALL_MODULES:
+            run_ensemble(module)
+    else:
+        run_ensemble(args.module)

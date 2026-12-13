@@ -1,3 +1,6 @@
+
+
+
 import os
 import sys
 import csv
@@ -35,17 +38,19 @@ class EnsembleTrainer:
         self.config = {
 
             "diabetes": {
-                "model_path": "models/diabetes/best_model.pkl",
+                "model_path": "models/diabetes/best_ensemble_model.pkl",
                 "result_path": "results/diabetes/ensemble_comparison.csv"
             },
 
+            # Stroke ensemble gets a separate model file.
+            # This protects the optimized best_model.pkl.
             "stroke": {
-                "model_path": "models/stroke/best_model.pkl",
+                "model_path": "models/stroke/best_ensemble_model.pkl",
                 "result_path": "results/stroke/ensemble_comparison.csv"
             },
 
             "mental_health": {
-                "model_path": "models/mental_health/best_model.pkl",
+                "model_path": "models/mental_health/best_ensemble_model.pkl",
                 "result_path": "results/mental_health/ensemble_comparison.csv"
             }
         }
@@ -176,6 +181,11 @@ class EnsembleTrainer:
     ):
 
         try:
+
+            if self.module_name not in self.config:
+                raise ValueError(
+                    f"Unknown module: {self.module_name}"
+                )
 
             logging.info(
                 f"Starting ensemble training for {self.module_name}"

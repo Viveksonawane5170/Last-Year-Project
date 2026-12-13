@@ -1,3 +1,4 @@
+
 """
 Prediction Pipeline
 
@@ -15,18 +16,6 @@ import os
 import sys
 
 import pandas as pd
-import numpy as np
-
-from src.exception import CustomException
-from src.logger import logging
-from src.utils import load_object
-from src.components.data_transformation import clean_text
-
-import os
-import sys
-
-import pandas as pd
-import numpy as np
 
 from src.exception import CustomException
 from src.logger import logging
@@ -105,26 +94,24 @@ class PredictPipeline:
 
         if module_name not in self._cache:
 
+            if module_name not in MODEL_PATHS:
+                raise ValueError(
+                    f"Unknown module: {module_name}"
+                )
+
             paths = MODEL_PATHS[module_name]
 
-            saved_model = load_object(
-                paths["model"]
-            )
+            saved_model = load_object(paths["model"])
 
             preprocessor = load_object(
                 paths["preprocessor"]
             )
 
+            threshold = 0.50
+            model_name = "Standard Model"
+
             # ------------------------------------------------
-            # Diabetes optimizer saves:
-            #
-            # {
-            #     "model": model,
-            #     "threshold": threshold,
-            #     "model_name": model_name
-            # }
-            #
-            # Stroke may still have a normal model object.
+            # DIABETES OPTIMIZED MODEL
             # ------------------------------------------------
 
             if (
@@ -135,9 +122,8 @@ class PredictPipeline:
 
                 model = saved_model["model"]
 
-                threshold = saved_model.get(
-                    "threshold",
-                    0.50
+                threshold = float(
+                    saved_model.get("threshold", 0.50)
                 )
 
                 model_name = saved_model.get(
@@ -145,13 +131,31 @@ class PredictPipeline:
                     "Unknown"
                 )
 
+            # ------------------------------------------------
+            # STROKE OPTIMIZED MODEL
+            # ------------------------------------------------
+            # ThresholdClassifier stores:
+            # self.model
+            # self.threshold
+            # ------------------------------------------------
+
+            elif (
+                module_name == "stroke"
+                and hasattr(saved_model, "threshold")
+                and hasattr(saved_model, "model")
+            ):
+
+                model = saved_model.model
+
+                threshold = float(
+                    saved_model.threshold
+                )
+
+                model_name = "Optimized Stroke Model"
+
             else:
 
                 model = saved_model
-
-                threshold = 0.50
-
-                model_name = "Standard Model"
 
             self._cache[module_name] = (
                 model,
@@ -161,8 +165,8 @@ class PredictPipeline:
             )
 
             logging.info(
-                f"[{module_name}] "
-                f"Model + preprocessor loaded into cache"
+                f"[{module_name}] Model and preprocessor loaded. "
+                f"Threshold: {threshold}"
             )
 
         return self._cache[module_name]
@@ -172,10 +176,7 @@ class PredictPipeline:
     # MENTAL HEALTH
     # ========================================================
 
-    def predict_mental_health(
-        self,
-        text: str
-    ):
+    def predict_mental_health(self, text: str):
 
         try:
 
@@ -184,33 +185,20 @@ class PredictPipeline:
                 vectorizer,
                 threshold,
                 model_name
-            ) = self._load(
-                "mental_health"
-            )
+            ) = self._load("mental_health")
 
-            cleaned = clean_text(
-                text
-            )
+            cleaned = clean_text(text)
 
-            X = vectorizer.transform(
-                [cleaned]
-            )
+            X = vectorizer.transform([cleaned])
 
-            prediction = model.predict(
-                X
-            )[0]
+            prediction = model.predict(X)[0]
 
             confidence = None
 
-            if hasattr(
-                model,
-                "predict_proba"
-            ):
+            if hasattr(model, "predict_proba"):
 
                 confidence = float(
-                    max(
-                        model.predict_proba(X)[0]
-                    )
+                    max(model.predict_proba(X)[0])
                 )
 
             return {
@@ -220,20 +208,14 @@ class PredictPipeline:
 
         except Exception as e:
 
-            raise CustomException(
-                e,
-                sys
-            )
+            raise CustomException(e, sys)
 
 
     # ========================================================
     # STROKE
     # ========================================================
 
-    def predict_stroke(
-        self,
-        input_dict: dict
-    ):
+    def predict_stroke(self, input_dict: dict):
 
         try:
 
@@ -242,40 +224,32 @@ class PredictPipeline:
                 preprocessor,
                 threshold,
                 model_name
-            ) = self._load(
-                "stroke"
-            )
+            ) = self._load("stroke")
 
-            df = pd.DataFrame(
-                [input_dict]
-            )
+            # Convert input into DataFrame
+            df = pd.DataFrame([input_dict])
 
-            X = preprocessor.transform(
-                df
-            )
+            # Apply preprocessing
+            X = preprocessor.transform(df)
 
-            if hasattr(
-                X,
-                "toarray"
-            ):
-
+            if hasattr(X, "toarray"):
                 X = X.toarray()
 
-            # ------------------------------------------------
-            # Stroke prediction
-            # ------------------------------------------------
+            # --------------------------------------------
+            # Probability-based prediction
+            # --------------------------------------------
 
-            if hasattr(
-                model,
-                "predict_proba"
-            ):
+            if hasattr(model, "predict_proba"):
 
-                probabilities = (
-                    model.predict_proba(X)[0]
+                probabilities = model.predict_proba(X)[0]
+
+                positive_probability = float(
+                    probabilities[1]
                 )
 
+                # Use optimized threshold
                 prediction = int(
-                    probabilities[1] >= threshold
+                    positive_probability >= threshold
                 )
 
                 confidence = float(
@@ -284,9 +258,7 @@ class PredictPipeline:
 
             else:
 
-                prediction = int(
-                    model.predict(X)[0]
-                )
+                prediction = int(model.predict(X)[0])
 
                 confidence = None
 
@@ -297,20 +269,14 @@ class PredictPipeline:
 
         except Exception as e:
 
-            raise CustomException(
-                e,
-                sys
-            )
+            raise CustomException(e, sys)
 
 
     # ========================================================
     # DIABETES
     # ========================================================
 
-    def predict_diabetes(
-        self,
-        input_dict: dict
-    ):
+    def predict_diabetes(self, input_dict: dict):
 
         try:
 
@@ -319,66 +285,28 @@ class PredictPipeline:
                 preprocessor,
                 threshold,
                 model_name
-            ) = self._load(
-                "diabetes"
-            )
+            ) = self._load("diabetes")
 
-            # ------------------------------------------------
             # Convert Flask input into DataFrame
-            # ------------------------------------------------
+            df = pd.DataFrame([input_dict])
 
-            df = pd.DataFrame(
-                [input_dict]
-            )
+            # Apply preprocessing
+            X = preprocessor.transform(df)
 
-            # ------------------------------------------------
-            # Apply same preprocessing used during training
-            # ------------------------------------------------
-
-            X = preprocessor.transform(
-                df
-            )
-
-            if hasattr(
-                X,
-                "toarray"
-            ):
-
+            if hasattr(X, "toarray"):
                 X = X.toarray()
 
-            # ------------------------------------------------
+            # --------------------------------------------
             # Probability-based prediction
-            # ------------------------------------------------
+            # --------------------------------------------
 
-            if hasattr(
-                model,
-                "predict_proba"
-            ):
+            if hasattr(model, "predict_proba"):
 
-                probabilities = (
-                    model.predict_proba(X)[0]
-                )
+                probabilities = model.predict_proba(X)[0]
 
                 positive_probability = float(
                     probabilities[1]
                 )
-
-                # --------------------------------------------
-                # IMPORTANT:
-                #
-                # Use optimized threshold.
-                #
-                # Example:
-                # threshold = 0.40
-                #
-                # probability >= 0.40
-                #       ↓
-                # Diabetes Risk
-                #
-                # probability < 0.40
-                #       ↓
-                # Low Risk
-                # --------------------------------------------
 
                 prediction = int(
                     positive_probability >= threshold
@@ -387,22 +315,16 @@ class PredictPipeline:
                 confidence = (
                     positive_probability
                     if prediction == 1
-                    else float(
-                        probabilities[0]
-                    )
+                    else float(probabilities[0])
                 )
 
             else:
 
-                prediction = int(
-                    model.predict(X)[0]
-                )
+                prediction = int(model.predict(X)[0])
 
                 confidence = None
 
-            # ------------------------------------------------
-            # Return useful information to Flask
-            # ------------------------------------------------
+                positive_probability = None
 
             return {
 
@@ -410,12 +332,7 @@ class PredictPipeline:
 
                 "confidence": confidence,
 
-                "probability": (
-                    positive_probability
-                    if "positive_probability"
-                    in locals()
-                    else None
-                ),
+                "probability": positive_probability,
 
                 "threshold": threshold,
 
@@ -424,10 +341,7 @@ class PredictPipeline:
 
         except Exception as e:
 
-            raise CustomException(
-                e,
-                sys
-            )
+            raise CustomException(e, sys)
 
 
 # ============================================================
@@ -436,13 +350,9 @@ class PredictPipeline:
 
 class CustomData:
 
-    def __init__(
-        self,
-        **kwargs
-    ):
+    def __init__(self, **kwargs):
 
         self.data = kwargs
-
 
     def to_dict(self):
 
