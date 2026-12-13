@@ -43,37 +43,14 @@ from src.components.data_transformation import DataTransformation
 from src.exception import CustomException
 from src.logger import logging
 from src.utils import save_object
+# wrapper classes live in their own module so the pickled model is saved by
+# reference (src.components.stroke_wrappers) and not by value from __main__
+from src.components.stroke_wrappers import ProbAverager, ThresholdClassifier
 
 RESULTS_DIR = os.path.join("results", "stroke")
 MODEL_PATH = os.path.join("models", "stroke", "best_model.pkl")
 BETA = 2.0          # F2: recall is weighted 2x more than precision
 RANDOM_STATE = 42
-
-
-# ---------------------------------------------------------------------------
-# Small wrapper classes (so the saved model works with predict_pipeline.py
-# without changing it: it only calls .predict() and .predict_proba())
-# ---------------------------------------------------------------------------
-class ProbAverager:
-    """Soft-voting: averages predict_proba of several fitted models."""
-    def __init__(self, models):
-        self.models = models
-
-    def predict_proba(self, X):
-        return np.mean([m.predict_proba(X) for m in self.models], axis=0)
-
-
-class ThresholdClassifier:
-    """Fitted model + tuned decision threshold. predict() uses the threshold."""
-    def __init__(self, model, threshold):
-        self.model = model
-        self.threshold = float(threshold)
-
-    def predict_proba(self, X):
-        return self.model.predict_proba(X)
-
-    def predict(self, X):
-        return (self.predict_proba(X)[:, 1] >= self.threshold).astype(int)
 
 
 # ---------------------------------------------------------------------------
