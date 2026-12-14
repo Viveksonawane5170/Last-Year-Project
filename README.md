@@ -11,9 +11,9 @@ pip install -r requirements.txt
 ## 1. Add your datasets
 Place raw CSVs here (names must match `src/components/data_ingestion.py`'s `MODULE_CONFIG`):
 ```
-data/raw/mental_health/mental_health_raw.csv   (columns: text, label)
-data/raw/stroke/stroke_raw.csv                 (standard Kaggle stroke schema)
-data/raw/diabetes/diabetes_raw.csv             (Pima Indians Diabetes schema)
+data/raw/mental_health/mental_health_data.csv.csv (columns: statement, status)
+data/raw/stroke/stroke_raw.csv                    (standard Kaggle stroke schema)
+data/raw/diabetes/diabetes_clean.csv              (cleaned Pima Indians Diabetes schema)
 ```
 If your column names differ, update the config dicts at the top of:
 - `src/components/data_ingestion.py`
@@ -26,9 +26,9 @@ python -m src.pipeline.train_pipeline --module stroke
 python -m src.pipeline.train_pipeline --module mental_health
 python -m src.pipeline.train_pipeline --module all          # runs all 3 in order
 ```
-This runs ingestion → transformation → trains all 6 models → saves the best one to
-`models/<module>/best_model.pkl` and writes a comparison table to
-`results/<module>/model_comparison.csv`.
+This runs ingestion → transformation → trains candidate models → saves the general classification model to
+`models/<module>/best_classification_model.pkl` (or `models/mental_health/best_model.pkl`) and writes a comparison table to
+`results/<module>/model_evaluation/model_comparison.csv`.
 
 ## 3. Run the app
 ```bash
@@ -53,8 +53,11 @@ app/
   app.py               Flask entrypoint, one route per module (GET form + POST predict)
   templates/           Jinja2 HTML templates (base.html + one per module)
   static/style.css     minimal styling
-notebooks/             EDA notebooks (exploration only, not production code)
-data/raw/, data/processed/, models/, results/   per-module subfolders
+notebooks/
+  diabetes/              01_eda_preprocessing.ipynb, 02_model_training.ipynb
+  stroke/                01_eda_preprocessing.ipynb, 02_model_training.ipynb
+  mental_health/         01_mental_health_eda_preprocessing.ipynb, 02_mental_health_model_training.ipynb
+data/raw/, data/processed/, models/, results/   per-module subfolders (eda_charts, model_evaluation, reports)
 ```
 
 ## Notes / TODOs before this runs end-to-end

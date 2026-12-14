@@ -1,11 +1,245 @@
 {% extends "base.html" %}
-{% block title %}Home{% endblock %}
+{% block title %}Dashboard Overview{% endblock %}
+{% block page_title %}Dashboard Overview{% endblock %}
+{% block page_subtitle %}Clinical risk assessment modules, model performance, and real-time activity{% endblock %}
+
 {% block content %}
-    <h1>Mental Health, Brain Stroke & Diabetes Prediction</h1>
-    <p>Choose a module to get a prediction:</p>
-    <ul class="module-list">
-        <li><a href="{{ url_for('mental_health') }}">Mental Health Risk Detection (text input)</a></li>
-        <li><a href="{{ url_for('stroke') }}">Brain Stroke Risk Prediction (clinical data)</a></li>
-        <li><a href="{{ url_for('diabetes') }}">Diabetes Risk Prediction (clinical data)</a></li>
-    </ul>
+<!-- Top Module & Stats Cards -->
+<section class="stats-grid" data-searchable-grid>
+    <article class="card card-hover module-card accent-teal" data-search="diabetes glucose insulin bmi risk prediction">
+        <div class="module-card-top">
+            <div class="module-icon teal" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 2.69l5.66 5.66a8 8 0 1 1-11.31 0z"/>
+                </svg>
+            </div>
+            <span class="badge {% if statuses.diabetes.state == 'active' %}badge-success{% else %}badge-warning{% endif %}">
+                {{ statuses.diabetes.status_label }}
+            </span>
+        </div>
+        <div>
+            <h3>Diabetes Prediction Module</h3>
+            <p>
+                {% if statuses.diabetes.metrics.model_name %}
+                    Active Model: <strong>{{ statuses.diabetes.metrics.model_name }}</strong>
+                    {% if statuses.diabetes.metrics.roc_auc %} · ROC-AUC {{ "%.3f"|format(statuses.diabetes.metrics.roc_auc) }}{% endif %}
+                {% else %}
+                    Clinical metabolic risk assessment across 8 diagnostic features.
+                {% endif %}
+            </p>
+        </div>
+        <div class="module-card-footer">
+            <span>Threshold: <strong>{{ "%.2f"|format(statuses.diabetes.metrics.threshold) if statuses.diabetes.metrics.threshold is not none else "0.50" }}</strong></span>
+            <a href="{{ url_for('diabetes') }}">Run Prediction &rarr;</a>
+        </div>
+    </article>
+
+    <article class="card card-hover module-card accent-blue" data-search="stroke brain hypertension glucose bmi risk prediction">
+        <div class="module-card-top">
+            <div class="module-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
+                </svg>
+            </div>
+            <span class="badge {% if statuses.stroke.state == 'active' %}badge-success{% else %}badge-warning{% endif %}">
+                {{ statuses.stroke.status_label }}
+            </span>
+        </div>
+        <div>
+            <h3>Stroke Prediction Module</h3>
+            <p>
+                {% if statuses.stroke.metrics.model_name %}
+                    Active Model: <strong>{{ statuses.stroke.metrics.model_name }}</strong>
+                    {% if statuses.stroke.metrics.roc_auc %} · ROC-AUC {{ "%.3f"|format(statuses.stroke.metrics.roc_auc) }}{% endif %}
+                {% else %}
+                    Cardiovascular &amp; clinical stroke risk screening (10 features).
+                {% endif %}
+            </p>
+        </div>
+        <div class="module-card-footer">
+            <span>Threshold: <strong>{{ "%.2f"|format(statuses.stroke.metrics.threshold) if statuses.stroke.metrics.threshold is not none else "0.50" }}</strong></span>
+            <a href="{{ url_for('stroke') }}">Run Prediction &rarr;</a>
+        </div>
+    </article>
+
+    <article class="card card-hover module-card accent-orange" data-search="mental health nlp text detection classification">
+        <div class="module-card-top">
+            <div class="module-icon warning" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M9.5 2A2.5 2.5 0 0 1 12 4.5v15a2.5 2.5 0 0 1-4.96.44 2.5 2.5 0 0 1-2.96-3.08 3 3 0 0 1-.34-5.58 2.5 2.5 0 0 1 1.32-4.24 2.5 2.5 0 0 1 1.98-3A2.5 2.5 0 0 1 9.5 2Z"/>
+                    <path d="M14.5 2A2.5 2.5 0 0 0 12 4.5v15a2.5 2.5 0 0 0 4.96.44 2.5 2.5 0 0 0 2.96-3.08 3 3 0 0 0 .34-5.58 2.5 2.5 0 0 0-1.32-4.24 2.5 2.5 0 0 0-1.98-3A2.5 2.5 0 0 0 14.5 2Z"/>
+                </svg>
+            </div>
+            <span class="badge {% if statuses.mental_health.state == 'active' %}badge-success{% else %}badge-warning{% endif %}">{{ statuses.mental_health.status_label }}</span>
+        </div>
+        <div>
+            <h3>Mental Health Module</h3>
+            <p>
+                {% if statuses.mental_health.metrics and statuses.mental_health.metrics.accuracy %}
+                    Test Accuracy <strong>{{ "%.1f"|format(statuses.mental_health.metrics.accuracy * 100) }}%</strong> &middot;
+                    Macro F1 <strong>{{ "%.3f"|format(statuses.mental_health.metrics.macro_f1) }}</strong>
+                {% else %}
+                    TF-IDF &amp; NLP text classification pipeline across 7 categories.
+                {% endif %}
+            </p>
+        </div>
+        <div class="module-card-footer">
+            <span>Classes: <strong>{{ statuses.mental_health.metrics.num_classes or 7 }} Categories</strong></span>
+            <a href="{{ url_for('mental_health') }}">Run Prediction &rarr;</a>
+        </div>
+    </article>
+
+    {% if total_predictions > 0 %}
+    <article class="card card-hover module-card accent-blue" data-search="total predictions history activity count">
+        <div class="module-card-top">
+            <div class="module-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="20" x2="18" y2="10"/>
+                    <line x1="12" y1="20" x2="12" y2="4"/>
+                    <line x1="6" y1="20" x2="6" y2="14"/>
+                </svg>
+            </div>
+            <span class="badge badge-info">Live Count</span>
+        </div>
+        <div>
+            <h3>Total Predictions</h3>
+            <div class="metric-big">{{ total_predictions }}</div>
+            <p>Real clinical assessments recorded in this workspace.</p>
+        </div>
+        <div class="module-card-footer">
+            <span>Session history</span>
+            <a href="{{ url_for('history') }}">View History &rarr;</a>
+        </div>
+    </article>
+    {% endif %}
+</section>
+
+<!-- Activity Chart & Module Overview -->
+<section class="dashboard-split">
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Prediction Activity</h3>
+                <p class="card-subtitle">Daily assessments recorded across active clinical modules</p>
+            </div>
+            {% if activity_series %}
+            <span class="badge badge-info">Last {{ activity_series|length }} active day(s)</span>
+            {% endif %}
+        </div>
+
+        {% if activity_series %}
+        <div class="chart-container">
+            <svg class="chart-svg" id="activityChart" data-series='{{ activity_series | tojson }}' role="img" aria-label="Prediction activity chart"></svg>
+            <div class="chart-legend">
+                <span><span class="legend-dot" style="background: var(--primary);"></span>Diabetes</span>
+                <span><span class="legend-dot" style="background: var(--teal);"></span>Brain Stroke</span>
+                <span><span class="legend-dot" style="background: var(--warning);"></span>Mental Health</span>
+            </div>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <strong>No prediction activity recorded yet</strong>
+            <p>Submit a Diabetes, Brain Stroke, or Mental Health assessment to generate real activity charts.</p>
+            <div style="display: flex; gap: 12px; justify-content: center; flex-wrap: wrap;">
+                <a href="{{ url_for('diabetes') }}" class="btn btn-primary">Assess Diabetes</a>
+                <a href="{{ url_for('stroke') }}" class="btn btn-soft">Assess Stroke</a>
+                <a href="{{ url_for('mental_health') }}" class="btn btn-soft">Assess Mental Health</a>
+            </div>
+        </div>
+        {% endif %}
+    </div>
+
+    <div class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Module Overview</h3>
+                <p class="card-subtitle">Saved artifact verification &amp; test evaluation metrics</p>
+            </div>
+            <a href="{{ url_for('settings') }}" class="btn btn-outline" style="padding: 8px 14px; font-size: 0.85rem;">Artifact Status</a>
+        </div>
+
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>Module</th>
+                    <th>Selected Model</th>
+                    <th>Threshold</th>
+                    <th>ROC-AUC</th>
+                    <th>Recall</th>
+                    <th>Status</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr>
+                    <td><strong>Diabetes</strong></td>
+                    <td>{{ statuses.diabetes.metrics.model_name or "—" }}</td>
+                    <td>{{ "%.2f"|format(statuses.diabetes.metrics.threshold) if statuses.diabetes.metrics.threshold is not none else "—" }}</td>
+                    <td>{{ "%.3f"|format(statuses.diabetes.metrics.roc_auc) if statuses.diabetes.metrics.roc_auc else "—" }}</td>
+                    <td>{{ "%.1f"|format(statuses.diabetes.metrics.recall * 100) ~ "%" if statuses.diabetes.metrics.recall else "—" }}</td>
+                    <td><span class="badge {% if statuses.diabetes.state == 'active' %}badge-success{% else %}badge-warning{% endif %}">{{ statuses.diabetes.status_label }}</span></td>
+                </tr>
+                <tr>
+                    <td><strong>Brain Stroke</strong></td>
+                    <td>{{ statuses.stroke.metrics.model_name or "—" }}</td>
+                    <td>{{ "%.3f"|format(statuses.stroke.metrics.threshold) if statuses.stroke.metrics.threshold is not none else "—" }}</td>
+                    <td>{{ "%.3f"|format(statuses.stroke.metrics.roc_auc) if statuses.stroke.metrics.roc_auc else "—" }}</td>
+                    <td>{{ "%.1f"|format(statuses.stroke.metrics.recall * 100) ~ "%" if statuses.stroke.metrics.recall else "—" }}</td>
+                    <td><span class="badge {% if statuses.stroke.state == 'active' %}badge-success{% else %}badge-warning{% endif %}">{{ statuses.stroke.status_label }}</span></td>
+                </tr>
+                <tr>
+                    <td><strong>Mental Health</strong></td>
+                    <td>{{ statuses.mental_health.metrics.model_name or "TF-IDF Pipeline" }}</td>
+                    <td>—</td>
+                    <td>{{ "%.3f"|format(statuses.mental_health.metrics.macro_f1) ~ " (F1)" if statuses.mental_health.metrics.macro_f1 else "—" }}</td>
+                    <td>{{ "%.1f"|format(statuses.mental_health.metrics.recall * 100) ~ "%" if statuses.mental_health.metrics.recall else "—" }}</td>
+                    <td><span class="badge {% if statuses.mental_health.state == 'active' %}badge-success{% else %}badge-warning{% endif %}">{{ statuses.mental_health.status_label }}</span></td>
+                </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</section>
+
+<!-- Recent Prediction History (Only Shown When Real History Exists) -->
+{% if recent_history %}
+<section class="card">
+    <div class="card-header">
+        <div>
+            <h3 class="card-title">Recent Prediction History</h3>
+            <p class="card-subtitle">Latest clinical risk assessments from this workspace</p>
+        </div>
+        <a href="{{ url_for('history') }}" class="btn btn-soft" style="padding: 9px 16px; font-size: 0.88rem;">View All History</a>
+    </div>
+
+    <div class="table-wrap">
+        <table class="data-table" id="historyTable">
+            <thead>
+            <tr>
+                <th>Timestamp</th>
+                <th>Module</th>
+                <th>Input Summary</th>
+                <th>Prediction</th>
+                <th>Probability</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for item in recent_history %}
+            <tr data-search="{{ item.module }} {{ item.label }} {{ item.summary }}">
+                <td>{{ item.timestamp }}</td>
+                <td><strong>{{ item.module }}</strong></td>
+                <td>{{ item.summary }}</td>
+                <td>
+                    <span class="badge {% if item.is_high_risk %}badge-warning{% else %}badge-success{% endif %}">
+                        {{ item.label }}
+                    </span>
+                </td>
+                <td>{{ "%.1f"|format(item.probability * 100) ~ "%" if item.probability is not none else "—" }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endif %}
 {% endblock %}

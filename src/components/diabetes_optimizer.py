@@ -15,14 +15,13 @@ Includes:
 
 import os
 import sys
-import pickle
-import warnings
 
 import numpy as np
 import pandas as pd
 
 from sklearn.base import clone
 from sklearn.model_selection import StratifiedKFold, cross_val_predict
+from sklearn.pipeline import Pipeline
 
 from sklearn.linear_model import LogisticRegression
 
@@ -45,11 +44,11 @@ from sklearn.metrics import (
 
 from xgboost import XGBClassifier
 
+from src.components.data_ingestion import DataIngestion
+from src.components.data_transformation import DataTransformation
 from src.exception import CustomException
 from src.logger import logging
-
-
-warnings.filterwarnings("ignore")
+from src.utils import save_object
 
 
 # ============================================================
@@ -85,6 +84,7 @@ MODEL_PATH = os.path.join(
 RESULT_PATH = os.path.join(
     "results",
     "diabetes",
+    "model_evaluation",
     "optimized_comparison.csv"
 )
 
@@ -108,192 +108,75 @@ THRESHOLDS = np.arange(
 
 
 # ============================================================
-# LOAD DATA
+# CREATE INDIVIDUAL & VOTING MODELS
 # ============================================================
 
-def load_data():
+def _build_voting_estimators():
+    """Return fresh base estimators shared by individual and voting models."""
+    return [
+        (
+            "rf",
+            RandomForestClassifier(
+                n_estimators=300,
+                class_weight="balanced",
+                random_state=RANDOM_STATE,
+                n_jobs=-1
+            ),
+        ),
+        (
+            "gb",
+            GradientBoostingClassifier(
+                n_estimators=200,
+                learning_rate=0.05,
+                max_depth=3,
+                random_state=RANDOM_STATE
+            ),
+        ),
+        (
+            "xgb",
+            XGBClassifier(
+                n_estimators=300,
+                learning_rate=0.05,
+                max_depth=3,
+                subsample=0.8,
+                colsample_bytree=0.8,
+                eval_metric="logloss",
+                random_state=RANDOM_STATE
+            ),
+        ),
+    ]
 
-    logging.info(
-        "Loading diabetes train and test data"
-    )
-
-    train_df = pd.read_csv(
-        TRAIN_PATH
-    )
-
-    test_df = pd.read_csv(
-        TEST_PATH
-    )
-
-    X_train = train_df.drop(
-        columns=[TARGET_COLUMN]
-    )
-
-    y_train = train_df[TARGET_COLUMN]
-
-    X_test = test_df.drop(
-        columns=[TARGET_COLUMN]
-    )
-
-    y_test = test_df[TARGET_COLUMN]
-
-    return (
-        X_train,
-        y_train,
-        X_test,
-        y_test
-    )
-
-
-# ============================================================
-# LOAD PREPROCESSOR
-# ============================================================
-
-def load_preprocessor():
-
-    logging.info(
-        "Loading diabetes preprocessor"
-    )
-
-    with open(
-        PREPROCESSOR_PATH,
-        "rb"
-    ) as file:
-
-        preprocessor = pickle.load(
-            file
-        )
-
-    return preprocessor
-
-
-# ============================================================
-# CREATE INDIVIDUAL MODELS
-# ============================================================
 
 def create_individual_models():
-
-    models = {
-
+    base = dict(_build_voting_estimators())
+    return {
         "Logistic Regression": LogisticRegression(
             max_iter=2000,
             class_weight="balanced",
             random_state=RANDOM_STATE
         ),
-
-        "Random Forest": RandomForestClassifier(
-            n_estimators=300,
-            class_weight="balanced",
-            random_state=RANDOM_STATE,
-            n_jobs=-1
-        ),
-
-        "Gradient Boosting": GradientBoostingClassifier(
-            n_estimators=200,
-            learning_rate=0.05,
-            max_depth=3,
-            random_state=RANDOM_STATE
-        ),
-
+        "Random Forest": base["rf"],
+        "Gradient Boosting": base["gb"],
         "HistGradientBoosting": HistGradientBoostingClassifier(
             max_iter=200,
             learning_rate=0.05,
             max_leaf_nodes=15,
             random_state=RANDOM_STATE
         ),
-
-        "XGBoost": XGBClassifier(
-            n_estimators=300,
-            learning_rate=0.05,
-            max_depth=3,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            eval_metric="logloss",
-            random_state=RANDOM_STATE
-        )
+        "XGBoost": base["xgb"],
     }
 
-    return models
-
-
-# ============================================================
-# CREATE VOTING MODELS
-# ============================================================
 
 def create_voting_models():
-
-    # Fresh models for Hard Voting
-    hard_rf = RandomForestClassifier(
-        n_estimators=300,
-        class_weight="balanced",
-        random_state=RANDOM_STATE,
-        n_jobs=-1
-    )
-
-    hard_gb = GradientBoostingClassifier(
-        n_estimators=200,
-        learning_rate=0.05,
-        max_depth=3,
-        random_state=RANDOM_STATE
-    )
-
-    hard_xgb = XGBClassifier(
-        n_estimators=300,
-        learning_rate=0.05,
-        max_depth=3,
-        subsample=0.8,
-        colsample_bytree=0.8,
-        eval_metric="logloss",
-        random_state=RANDOM_STATE
-    )
-
     hard_voting = VotingClassifier(
-        estimators=[
-            ("rf", hard_rf),
-            ("gb", hard_gb),
-            ("xgb", hard_xgb)
-        ],
+        estimators=_build_voting_estimators(),
         voting="hard"
     )
-
-    # Fresh models for Soft Voting
-    soft_rf = RandomForestClassifier(
-        n_estimators=300,
-        class_weight="balanced",
-        random_state=RANDOM_STATE,
-        n_jobs=-1
-    )
-
-    soft_gb = GradientBoostingClassifier(
-        n_estimators=200,
-        learning_rate=0.05,
-        max_depth=3,
-        random_state=RANDOM_STATE
-    )
-
-    soft_xgb = XGBClassifier(
-        n_estimators=300,
-        learning_rate=0.05,
-        max_depth=3,
-        subsample=0.8,
-        colsample_bytree=0.8,
-        eval_metric="logloss",
-        random_state=RANDOM_STATE
-    )
-
     soft_voting = VotingClassifier(
-        estimators=[
-            ("rf", soft_rf),
-            ("gb", soft_gb),
-            ("xgb", soft_xgb)
-        ],
+        estimators=_build_voting_estimators(),
         voting="soft"
     )
-
-    return (
-        hard_voting,
-        soft_voting
-    )
+    return hard_voting, soft_voting
 
 
 # ============================================================
@@ -338,7 +221,7 @@ def find_best_threshold(
 
             best_score = score
 
-            best_threshold = threshold
+            best_threshold = float(round(float(threshold), 4))
 
     return best_threshold
 
@@ -420,9 +303,11 @@ def calculate_metrics(
 def optimize_model(
     model_name,
     model,
-    X_train,
+    base_preprocessor,
+    X_train_raw,
     y_train,
-    X_test,
+    X_train_proc,
+    X_test_proc,
     y_test,
     cv
 ):
@@ -433,6 +318,12 @@ def optimize_model(
         f"Optimizing: {model_name}"
     )
 
+    # Wrap preprocessor inside CV pipeline to avoid imputation/scaling leakage
+    cv_pipeline = Pipeline([
+        ("preprocessor", clone(base_preprocessor)),
+        ("clf", clone(model)),
+    ])
+
     # --------------------------------------------------------
     # HARD VOTING
     # --------------------------------------------------------
@@ -440,8 +331,8 @@ def optimize_model(
     if model_name == "Hard Voting":
 
         oof_predictions = cross_val_predict(
-            model,
-            X_train,
+            cv_pipeline,
+            X_train_raw,
             y_train,
             cv=cv,
             method="predict"
@@ -466,13 +357,13 @@ def optimize_model(
         )
 
         final_model.fit(
-            X_train,
+            X_train_proc,
             y_train
         )
 
         test_predictions = (
             final_model.predict(
-                X_test
+                X_test_proc
             )
         )
 
@@ -487,10 +378,10 @@ def optimize_model(
 
     else:
 
-        # OOF probabilities
+        # OOF probabilities (leak-free: preprocessor fitted inside each CV fold)
         oof_probabilities = cross_val_predict(
-            model,
-            X_train,
+            cv_pipeline,
+            X_train_raw,
             y_train,
             cv=cv,
             method="predict_proba"
@@ -518,20 +409,20 @@ def optimize_model(
             zero_division=0
         )
 
-        # Train final model
+        # Train final model on full preprocessed train set
         final_model = clone(
             model
         )
 
         final_model.fit(
-            X_train,
+            X_train_proc,
             y_train
         )
 
         # Test probabilities
         test_probabilities = (
             final_model.predict_proba(
-                X_test
+                X_test_proc
             )[:, 1]
         )
 
@@ -646,22 +537,24 @@ def optimize_diabetes():
         print("=" * 70)
 
         # ====================================================
-        # 1. Load data
+        # 1. Load data (raw splits, no preprocessing yet)
         # ====================================================
 
+        train_path, test_path = DataIngestion("diabetes").initiate_data_ingestion()
+        transformation = DataTransformation("diabetes")
         (
-            X_train,
+            X_train_raw,
             y_train,
-            X_test,
-            y_test
-        ) = load_data()
+            X_test_raw,
+            y_test,
+        ) = transformation.load_raw_splits(train_path, test_path)
 
         print(
-            f"\nTrain shape: {X_train.shape}"
+            f"\nTrain shape: {X_train_raw.shape}"
         )
 
         print(
-            f"Test shape : {X_test.shape}"
+            f"Test shape : {X_test_raw.shape}"
         )
 
         print(
@@ -669,30 +562,19 @@ def optimize_diabetes():
         )
 
         print(
-            y_train.value_counts()
+            pd.Series(y_train).value_counts()
         )
 
         # ====================================================
-        # 2. Load preprocessor
+        # 2. Build unfitted preprocessor & fit once for final train/test
         # ====================================================
 
-        preprocessor = load_preprocessor()
+        base_preprocessor = transformation.build_preprocessor()
+        fitted_preprocessor = clone(base_preprocessor)
 
-        # ====================================================
-        # 3. Transform data
-        # ====================================================
-
-        X_train_transformed = (
-            preprocessor.transform(
-                X_train
-            )
-        )
-
-        X_test_transformed = (
-            preprocessor.transform(
-                X_test
-            )
-        )
+        X_train_transformed = fitted_preprocessor.fit_transform(X_train_raw)
+        X_test_transformed = fitted_preprocessor.transform(X_test_raw)
+        transformation.save_preprocessor(fitted_preprocessor)
 
         print(
             "\nPreprocessing completed."
@@ -761,8 +643,10 @@ def optimize_diabetes():
             ) = optimize_model(
                 model_name,
                 model,
-                X_train_transformed,
+                base_preprocessor,
+                X_train_raw,
                 y_train,
+                X_train_transformed,
                 X_test_transformed,
                 y_test,
                 cv
@@ -860,22 +744,7 @@ def optimize_diabetes():
                 best_model_name
         }
 
-        os.makedirs(
-            os.path.dirname(
-                MODEL_PATH
-            ),
-            exist_ok=True
-        )
-
-        with open(
-            MODEL_PATH,
-            "wb"
-        ) as file:
-
-            pickle.dump(
-                model_package,
-                file
-            )
+        save_object(MODEL_PATH, model_package)
 
         # ====================================================
         # 11. Final results

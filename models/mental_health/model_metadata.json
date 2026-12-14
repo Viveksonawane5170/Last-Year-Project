@@ -1,0 +1,24 @@
+{
+    "module": "mental_health",
+    "model_name": "Linear SVC",
+    "feature_extraction": "TF-IDF",
+    "target_classes": [
+        "Anxiety",
+        "Bipolar",
+        "Depression",
+        "Normal",
+        "Personality disorder",
+        "Stress",
+        "Suicidal"
+    ],
+    "selection_metric": "Cross-validation Macro F1",
+    "cv_macro_f1": 0.7306616068741625,
+    "test_accuracy": 0.7787593246957204,
+    "test_macro_precision": 0.7221903017014324,
+    "test_macro_recall": 0.7615943958367897,
+    "test_macro_f1": 0.7384957836439779,
+    "test_weighted_f1": 0.7778416297036896,
+    "training_samples": 40749,
+    "testing_samples": 10188,
+    "disclaimer": "Research-based text classification, not a clinical diagnosis."
+}

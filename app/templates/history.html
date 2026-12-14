@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block title %}Prediction History{% endblock %}
+{% block page_title %}Prediction History{% endblock %}
+{% block page_subtitle %}Real assessments logged from the Diabetes, Brain Stroke, and Mental Health modules{% endblock %}
+
+{% block content %}
+<section class="card">
+    <div class="card-header" style="flex-wrap: wrap;">
+        <div>
+            <h3 class="card-title">Logged Clinical Assessments ({{ history|length }})</h3>
+            <p class="card-subtitle">Stored locally in <code>logs/prediction_history.json</code> — zero synthetic records</p>
+        </div>
+        {% if history %}
+        <form method="POST" action="{{ url_for('clear_history') }}" onsubmit="return confirm('Clear all recorded prediction history?');">
+            <button type="submit" class="btn btn-outline" style="padding: 8px 14px; font-size: 0.82rem;">Clear History</button>
+        </form>
+        {% endif %}
+    </div>
+
+    {% if history %}
+    <div class="table-wrap">
+        <table class="data-table" id="historyTable">
+            <thead>
+            <tr>
+                <th>Timestamp</th>
+                <th>Module</th>
+                <th>Input Summary</th>
+                <th>Result</th>
+                <th>Probability</th>
+                <th>Confidence</th>
+                <th>Threshold</th>
+            </tr>
+            </thead>
+            <tbody>
+            {% for item in history %}
+            <tr data-search="{{ item.module }} {{ item.label }} {{ item.summary }}">
+                <td>{{ item.timestamp }}</td>
+                <td><strong>{{ item.module }}</strong></td>
+                <td>{{ item.summary }}</td>
+                <td>
+                    <span class="badge {% if item.is_high_risk %}badge-warning{% else %}badge-success{% endif %}">
+                        {{ item.label }}
+                    </span>
+                </td>
+                <td>{{ "%.2f"|format(item.probability * 100) ~ "%" if item.probability is not none else "—" }}</td>
+                <td>{{ "%.2f"|format(item.confidence * 100) ~ "%" if item.confidence is not none else "—" }}</td>
+                <td>{{ "%.2f"|format(item.threshold) if item.threshold is not none else "—" }}</td>
+            </tr>
+            {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% else %}
+    <div class="empty-state">
+        <strong>No predictions recorded yet</strong>
+        <p>Run a Diabetes, Brain Stroke, or Mental Health prediction to populate your assessment history.</p>
+        <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+            <a href="{{ url_for('diabetes') }}" class="btn btn-primary">Diabetes Prediction</a>
+            <a href="{{ url_for('stroke') }}" class="btn btn-soft">Stroke Prediction</a>
+            <a href="{{ url_for('mental_health') }}" class="btn btn-soft">Mental Health</a>
+        </div>
+    </div>
+    {% endif %}
+</section>
+{% endblock %}

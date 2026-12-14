@@ -45,6 +45,10 @@ from sklearn.metrics import (
     confusion_matrix
 )
 
+from sklearn.base import clone
+from sklearn.pipeline import Pipeline
+from imblearn.over_sampling import SMOTE
+from imblearn.pipeline import Pipeline as ImbPipeline
 from xgboost import XGBClassifier
 
 from src.exception import CustomException
@@ -97,20 +101,25 @@ MODEL_TRAINER_CONFIG = {
 # MODEL CREATION
 # ============================================================
 
-def get_model_dict(module_name: str, config: dict):
+def get_model_dict(module_name: str, config: dict, pos_weight: float = 1.0):
+
+    is_stroke = module_name == "stroke"
 
     models = {
 
         "Logistic Regression": LogisticRegression(
             max_iter=2000,
+            class_weight="balanced" if is_stroke else None,
             random_state=42
         ),
 
         "Decision Tree": DecisionTreeClassifier(
+            class_weight="balanced" if is_stroke else None,
             random_state=42
         ),
 
         "Random Forest": RandomForestClassifier(
+            class_weight="balanced_subsample" if is_stroke else None,
             random_state=42,
             n_jobs=-1
         ),
@@ -118,6 +127,7 @@ def get_model_dict(module_name: str, config: dict):
         "SVM": SVC(
             probability=True,
             random_state=42,
+            class_weight="balanced" if is_stroke else None,
             kernel="linear" if module_name == "mental_health" else "rbf"
         ),
 
@@ -134,10 +144,17 @@ def get_model_dict(module_name: str, config: dict):
 
         "XGBoost": XGBClassifier(
             random_state=42,
+            scale_pos_weight=pos_weight if is_stroke else 1.0,
             eval_metric="logloss",
             n_jobs=-1
         ),
     }
+
+    if is_stroke:
+        models["LogReg + SMOTE"] = ImbPipeline([
+            ("smote", SMOTE(random_state=42)),
+            ("clf", LogisticRegression(max_iter=2000, random_state=42)),
+        ])
 
     return models
 
@@ -262,6 +279,21 @@ def convert_to_dense(X):
     return np.asarray(X)
 
 
+def _wrap_estimator_with_preprocessor(model, preprocessor):
+    """Wrap an estimator (or ImbPipeline) with an unfitted preprocessor for CV."""
+    if preprocessor is None:
+        return clone(model)
+    if isinstance(model, ImbPipeline):
+        steps = [("preprocessor", clone(preprocessor))] + [
+            (name, clone(step)) for name, step in model.steps
+        ]
+        return ImbPipeline(steps)
+    return Pipeline([
+        ("preprocessor", clone(preprocessor)),
+        ("clf", clone(model)),
+    ])
+
+
 # ============================================================
 # CROSS VALIDATION
 # ============================================================
@@ -270,18 +302,12 @@ def perform_cross_validation(
     model,
     X_train,
     y_train,
-    average="binary"
+    average="binary",
+    preprocessor=None
 ):
 
     """
-    Perform 5-Fold Stratified Cross Validation.
-
-    We calculate:
-        Accuracy
-        Precision
-        Recall
-        F1
-        ROC-AUC
+    Perform 5-Fold Stratified Cross Validation without preprocessing leakage.
     """
 
     cv = StratifiedKFold(
@@ -290,16 +316,26 @@ def perform_cross_validation(
         random_state=42
     )
 
-    scoring = {
-        "accuracy": "accuracy",
-        "precision": "precision",
-        "recall": "recall",
-        "f1": "f1",
-        "roc_auc": "roc_auc"
-    }
+    if average == "binary":
+        scoring = {
+            "accuracy": "accuracy",
+            "precision": "precision",
+            "recall": "recall",
+            "f1": "f1",
+            "roc_auc": "roc_auc"
+        }
+    else:
+        scoring = {
+            "accuracy": "accuracy",
+            "precision": f"precision_{average}",
+            "recall": f"recall_{average}",
+            "f1": f"f1_{average}",
+        }
+
+    estimator = _wrap_estimator_with_preprocessor(model, preprocessor)
 
     results = cross_validate(
-        model,
+        estimator,
         X_train,
         y_train,
         cv=cv,
@@ -325,8 +361,10 @@ def perform_cross_validation(
             np.mean(results["test_f1"])
         ),
 
-        "cv_roc_auc": float(
-            np.mean(results["test_roc_auc"])
+        "cv_roc_auc": (
+            float(np.mean(results["test_roc_auc"]))
+            if "test_roc_auc" in results
+            else None
         )
     }
 
@@ -430,15 +468,18 @@ def tune_model(
     model,
     X_train,
     y_train,
-    param_distributions
+    param_distributions,
+    average="binary",
+    preprocessor=None,
+    X_train_proc=None
 ):
 
     """
-    Randomized hyperparameter search using 5-fold CV.
-
-    F1-score is used because this is a medical risk prediction
-    project and accuracy alone is not enough.
+    Randomized hyperparameter search using 5-fold CV without preprocessing leakage.
     """
+
+    fit_X = X_train_proc if X_train_proc is not None else X_train
+    fit_target = y_train
 
     if model_name not in param_distributions:
 
@@ -446,12 +487,13 @@ def tune_model(
             f"[{model_name}] No hyperparameter search configured."
         )
 
-        model.fit(
-            X_train,
-            y_train
+        fitted_model = clone(model)
+        fitted_model.fit(
+            fit_X,
+            fit_target
         )
 
-        return model, None
+        return fitted_model, None
 
     logging.info(
         f"[{model_name}] Starting hyperparameter tuning..."
@@ -463,11 +505,22 @@ def tune_model(
         random_state=42
     )
 
+    scoring = "f1" if average == "binary" else f"f1_{average}"
+
+    if preprocessor is not None:
+        search_estimator = _wrap_estimator_with_preprocessor(model, preprocessor)
+        search_params = {
+            f"clf__{k}": v for k, v in param_distributions[model_name].items()
+        }
+    else:
+        search_estimator = clone(model)
+        search_params = param_distributions[model_name]
+
     search = RandomizedSearchCV(
-        estimator=model,
-        param_distributions=param_distributions[model_name],
+        estimator=search_estimator,
+        param_distributions=search_params,
         n_iter=20,
-        scoring="f1",
+        scoring=scoring,
         cv=cv,
         random_state=42,
         n_jobs=-1,
@@ -480,6 +533,17 @@ def tune_model(
         y_train
     )
 
+    best_params = search.best_params_
+    if preprocessor is not None:
+        clean_params = {
+            k.replace("clf__", "", 1): v for k, v in best_params.items()
+        }
+        best_model = clone(model).set_params(**clean_params)
+        best_model.fit(fit_X, fit_target)
+    else:
+        clean_params = best_params
+        best_model = search.best_estimator_
+
     logging.info(
         f"[{model_name}] Best CV F1 = "
         f"{search.best_score_:.4f}"
@@ -487,11 +551,11 @@ def tune_model(
 
     logging.info(
         f"[{model_name}] Best Parameters = "
-        f"{search.best_params_}"
+        f"{clean_params}"
     )
 
     return (
-        search.best_estimator_,
+        best_model,
         float(search.best_score_)
     )
 
@@ -525,7 +589,10 @@ class ModelTrainer:
         X_train,
         y_train,
         X_test,
-        y_test
+        y_test,
+        preprocessor=None,
+        X_train_proc=None,
+        X_test_proc=None
     ):
 
         try:
@@ -543,13 +610,24 @@ class ModelTrainer:
             )
 
             # ------------------------------------------------
-            # Convert sparse matrix to dense
+            # Prepare processed arrays for final fit/test eval
             # ------------------------------------------------
 
-            if self.module_name != "mental_health":
+            if X_train_proc is None:
+                X_train_proc = X_train
+            if X_test_proc is None:
+                X_test_proc = X_test
 
-                X_train = convert_to_dense(X_train)
-                X_test = convert_to_dense(X_test)
+            if self.module_name != "mental_health":
+                if preprocessor is None:
+                    X_train = convert_to_dense(X_train)
+                X_train_proc = convert_to_dense(X_train_proc)
+                X_test_proc = convert_to_dense(X_test_proc)
+
+            y_train_arr = np.asarray(y_train)
+            pos_weight = float(
+                (y_train_arr == 0).sum() / max((y_train_arr == 1).sum(), 1)
+            )
 
             # ------------------------------------------------
             # Get models
@@ -557,7 +635,8 @@ class ModelTrainer:
 
             models = get_model_dict(
                 self.module_name,
-                self.config
+                self.config,
+                pos_weight=pos_weight
             )
 
             param_distributions = get_param_distributions(
@@ -595,7 +674,8 @@ class ModelTrainer:
                         model,
                         X_train,
                         y_train,
-                        average=self.config["average"]
+                        average=self.config["average"],
+                        preprocessor=preprocessor
                     )
 
                     logging.info(
@@ -630,7 +710,10 @@ class ModelTrainer:
                         model,
                         X_train,
                         y_train,
-                        param_distributions
+                        param_distributions,
+                        average=self.config["average"],
+                        preprocessor=preprocessor,
+                        X_train_proc=X_train_proc
                     )
 
                 except Exception as e:
@@ -646,10 +729,10 @@ class ModelTrainer:
 
                     # Fallback to normal model
 
-                    tuned_model = model
+                    tuned_model = clone(model)
 
                     tuned_model.fit(
-                        X_train,
+                        X_train_proc,
                         y_train
                     )
 
@@ -661,7 +744,7 @@ class ModelTrainer:
 
                 test_result = evaluate_model(
                     tuned_model,
-                    X_test,
+                    X_test_proc,
                     y_test,
                     average=self.config["average"]
                 )
@@ -766,14 +849,16 @@ class ModelTrainer:
                     )
 
                 # ==================================================
-                # BEST MODEL SELECTION
+                # BEST MODEL SELECTION (CV ONLY — NO TEST LEAKAGE)
                 # ==================================================
 
-                current_score = result[
-                    self.config["primary_metric"]
-                ]
+                current_score = (
+                    result["tuned_cv_f1"]
+                    if result["tuned_cv_f1"] is not None
+                    else result["cv_f1"]
+                )
 
-                if current_score > best_score:
+                if current_score is not None and current_score > best_score:
 
                     best_score = current_score
 
@@ -869,7 +954,8 @@ class ModelTrainer:
 
             report_directory = os.path.join(
                 "results",
-                self.module_name
+                self.module_name,
+                "reports"
             )
 
             os.makedirs(

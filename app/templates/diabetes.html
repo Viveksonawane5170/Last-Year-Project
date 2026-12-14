@@ -1,31 +1,149 @@
 {% extends "base.html" %}
-{% block title %}Diabetes{% endblock %}
+{% block title %}Diabetes Prediction{% endblock %}
+{% block page_title %}Diabetes Risk Prediction{% endblock %}
+{% block page_subtitle %}Enter patient diagnostic metrics to compute diabetes probability and clinical risk{% endblock %}
+
 {% block content %}
-    <h1>Diabetes Risk Prediction</h1>
+<div class="predict-layout">
+    <!-- Input Form Card -->
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Patient Diagnostic Form</h3>
+                <p class="card-subtitle">Fields marked Optional are imputed automatically if left blank</p>
+            </div>
+            <span class="badge badge-info">8 Clinical Inputs</span>
+        </div>
 
-    <form method="POST">
-        <label>Pregnancies <input type="number" name="pregnancies" value="{{ form_data.get('pregnancies', 1) }}"></label>
-        <label>Glucose <input type="number" name="glucose" value="{{ form_data.get('glucose', 120) }}"></label>
-        <label>Blood Pressure <input type="number" name="blood_pressure" value="{{ form_data.get('blood_pressure', 70) }}"></label>
-        <label>Skin Thickness <input type="number" name="skin_thickness" value="{{ form_data.get('skin_thickness', 20) }}"></label>
-        <label>Insulin <input type="number" name="insulin" value="{{ form_data.get('insulin', 80) }}"></label>
-        <label>BMI <input type="number" step="0.1" name="bmi" value="{{ form_data.get('bmi', 25) }}"></label>
-        <label>Diabetes Pedigree Function <input type="number" step="0.01" name="dpf" value="{{ form_data.get('dpf', 0.5) }}"></label>
-        <label>Age <input type="number" name="age" value="{{ form_data.get('age', 30) }}"></label>
+        {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+        {% endif %}
 
-        <button type="submit">Predict</button>
-    </form>
+        <form method="POST" data-predict-form>
+            <div class="form-section">
+                <h4 class="form-section-title">Patient Profile</h4>
+                <div class="form-grid">
+                    <div class="field-group">
+                        <label for="age">Age <span class="field-hint">Years</span></label>
+                        <input id="age" type="number" name="age" min="1" max="120" required value="{{ form_data.get('age', 30) }}">
+                    </div>
+                    <div class="field-group">
+                        <label for="pregnancies">Pregnancies <span class="field-hint">Count</span></label>
+                        <input id="pregnancies" type="number" name="pregnancies" min="0" max="25" required value="{{ form_data.get('pregnancies', 1) }}">
+                    </div>
+                </div>
+            </div>
 
-    {% if error %}
-        <p class="error">{{ error }}</p>
-    {% endif %}
+            <div class="form-section">
+                <h4 class="form-section-title">Metabolic &amp; Blood Metrics</h4>
+                <div class="form-grid">
+                    <div class="field-group">
+                        <label for="glucose">Glucose <span class="field-hint">mg/dL</span></label>
+                        <input id="glucose" type="number" step="0.1" name="glucose" min="0" required value="{{ form_data.get('glucose', 120) }}">
+                    </div>
+                    <div class="field-group">
+                        <label for="blood_pressure">Blood Pressure <span class="field-hint">mm Hg</span></label>
+                        <input id="blood_pressure" type="number" step="0.1" name="blood_pressure" min="0" required value="{{ form_data.get('blood_pressure', 70) }}">
+                    </div>
+                    <div class="field-group">
+                        <label for="insulin">Insulin <span class="field-hint">Optional · mu U/ml</span></label>
+                        <input id="insulin" type="number" step="0.1" name="insulin" min="0" placeholder="Leave blank if unknown" value="{{ form_data.get('insulin', 80) }}">
+                    </div>
+                    <div class="field-group">
+                        <label for="dpf">Diabetes Pedigree Function <span class="field-hint">Score</span></label>
+                        <input id="dpf" type="number" step="0.001" name="dpf" min="0" required value="{{ form_data.get('dpf', 0.5) }}">
+                    </div>
+                </div>
+            </div>
 
-    {% if result %}
-        <div class="result">
-            <p><strong>Prediction:</strong> {{ result.label }}</p>
-            {% if result.confidence %}
-                <p><strong>Confidence:</strong> {{ "%.2f"|format(result.confidence * 100) }}%</p>
+            <div class="form-section">
+                <h4 class="form-section-title">Body Composition</h4>
+                <div class="form-grid">
+                    <div class="field-group">
+                        <label for="bmi">BMI <span class="field-hint">kg/m²</span></label>
+                        <input id="bmi" type="number" step="0.1" name="bmi" min="0" required value="{{ form_data.get('bmi', 25) }}">
+                    </div>
+                    <div class="field-group">
+                        <label for="skin_thickness">Skin Thickness <span class="field-hint">Optional · mm</span></label>
+                        <input id="skin_thickness" type="number" step="0.1" name="skin_thickness" min="0" placeholder="Leave blank if unknown" value="{{ form_data.get('skin_thickness', 20) }}">
+                    </div>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Predict Diabetes Risk</span>
+                </button>
+                <a href="{{ url_for('diabetes') }}" class="btn btn-outline">Reset</a>
+            </div>
+        </form>
+    </section>
+
+    <!-- Separate Result Card -->
+    <aside class="card result-card {% if result %}{{ 'risk-high' if result.is_high_risk else 'risk-low' }}{% endif %}">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Prediction Result</h3>
+                <p class="card-subtitle">Real-time output from the Diabetes pipeline</p>
+            </div>
+            {% if result %}
+            <span class="badge {{ 'badge-warning' if result.is_high_risk else 'badge-success' }}">
+                {{ "High Risk" if result.is_high_risk else "Low Risk" }}
+            </span>
             {% endif %}
         </div>
-    {% endif %}
+
+        {% if result %}
+        <div class="result-status {{ 'risk-high' if result.is_high_risk else 'risk-low' }}">
+            <div>
+                <span style="font-size: 0.76rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Assessment</span>
+                <h4>{{ result.label }}</h4>
+            </div>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                {% if result.is_high_risk %}
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+                {% else %}
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+                {% endif %}
+            </svg>
+        </div>
+
+        {% if result.probability is not none %}
+        <div class="prob-meter">
+            <div class="prob-meter-head">
+                <span>Positive Risk Probability</span>
+                <span>{{ "%.2f"|format(result.probability * 100) }}%</span>
+            </div>
+            <div class="prob-track">
+                <div class="prob-fill {{ 'risk-high' if result.is_high_risk else 'risk-low' }}" style="width: {{ "%.1f"|format(result.probability * 100) }}%;"></div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="meta-grid">
+            <div class="meta-box">
+                <span>Confidence</span>
+                <strong>{{ "%.2f"|format(result.confidence * 100) ~ "%" if result.confidence is not none else "—" }}</strong>
+            </div>
+            <div class="meta-box">
+                <span>Probability</span>
+                <strong>{{ "%.2f"|format(result.probability * 100) ~ "%" if result.probability is not none else "—" }}</strong>
+            </div>
+            <div class="meta-box">
+                <span>Decision Threshold</span>
+                <strong>{{ "%.2f"|format(result.threshold) if result.threshold is not none else "—" }}</strong>
+            </div>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <strong>Awaiting Patient Inputs</strong>
+            <p>Fill out the diagnostic form and click <em>Predict Diabetes Risk</em> to view probability, confidence, and threshold details.</p>
+        </div>
+        {% endif %}
+    </aside>
+</div>
 {% endblock %}

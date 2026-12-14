@@ -1,24 +1,92 @@
 {% extends "base.html" %}
-{% block title %}Mental Health{% endblock %}
+{% block title %}Mental Health Prediction{% endblock %}
+{% block page_title %}Mental Health Text Classification{% endblock %}
+{% block page_subtitle %}Analyze behavioral statements or symptom text across seven mental health categories{% endblock %}
+
 {% block content %}
-    <h1>Mental Health Risk Detection</h1>
-    <p>Paste a social media post / text sample below.</p>
-
-    <form method="POST">
-        <textarea name="text" rows="6" placeholder="Enter text here...">{{ text_value }}</textarea>
-        <button type="submit">Predict</button>
-    </form>
-
-    {% if error %}
-        <p class="error">{{ error }}</p>
-    {% endif %}
-
-    {% if result %}
-        <div class="result">
-            <p><strong>Prediction:</strong> {{ result.prediction }}</p>
-            {% if result.confidence %}
-                <p><strong>Confidence:</strong> {{ "%.2f"|format(result.confidence * 100) }}%</p>
-            {% endif %}
+<div class="predict-layout">
+    <!-- Input Form Card -->
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Mental Health Statement Form</h3>
+                <p class="card-subtitle">Enter descriptive text to classify mood, stress, anxiety, or behavioral signals</p>
+            </div>
+            <span class="badge badge-info">7 Categories</span>
         </div>
-    {% endif %}
+
+        {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+        {% endif %}
+
+        <form method="POST" data-predict-form>
+            <div class="form-section">
+                <h4 class="form-section-title">Text Assessment Input</h4>
+                <div class="field-group">
+                    <label for="text">Personal Statement or Symptom Description <span class="field-hint">Required · NLP Text</span></label>
+                    <textarea id="text" name="text" rows="6" required placeholder="Describe how you have been feeling recently (e.g., mood, sleep, stress, or daily thoughts)..." style="height: auto; min-height: 170px; padding: 14px; resize: vertical; line-height: 1.55;">{{ form_data.get('text', '') }}</textarea>
+                </div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Predict Mental Health</span>
+                </button>
+                <a href="{{ url_for('mental_health') }}" class="btn btn-outline">Reset</a>
+            </div>
+        </form>
+    </section>
+
+    <!-- Result Card -->
+    <aside class="card result-card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Prediction Result</h3>
+                <p class="card-subtitle">NLP seven-category text classification output</p>
+            </div>
+        </div>
+
+        {% if result %}
+        <div class="result-banner {{ 'risk-high' if result.is_high_risk else 'risk-low' }}">
+            <div>
+                <span style="font-size: 0.76rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Predicted Category</span>
+                <h4>{{ result.label }}</h4>
+            </div>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                {% if result.is_high_risk %}
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+                {% else %}
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+                {% endif %}
+            </svg>
+        </div>
+
+        {% if result.confidence is not none %}
+        <div class="meta-grid" style="margin-bottom: 14px;">
+            <div class="meta-box">
+                <span>Confidence</span>
+                <strong>{{ "%.2f"|format(result.confidence * 100) }}%</strong>
+            </div>
+            <div class="meta-box">
+                <span>Predicted Label</span>
+                <strong>{{ result.label }}</strong>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="alert alert-info" style="margin-bottom: 0; font-size: 0.86rem; line-height: 1.5;">
+            {{ result.disclaimer or "Predictions are research-based text classification results, not clinical diagnoses." }}
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <strong>Awaiting Text Input</strong>
+            <p>Enter a descriptive statement and click <em>Predict Mental Health</em> to classify into Normal, Depression, Suicidal, Anxiety, Bipolar, Stress, or Personality disorder.</p>
+        </div>
+        {% endif %}
+    </aside>
+</div>
 {% endblock %}

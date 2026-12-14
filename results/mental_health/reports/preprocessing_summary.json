@@ -1,0 +1,23 @@
+{
+  "steps_applied": [
+    "Drop sequential CSV index column (Unnamed: 0)",
+    "Remove rows with missing (NaN) or empty-after-cleaning statements",
+    "NFKC Unicode normalization and HTML entity unescaping",
+    "Remove URLs, HTML tags, and @mentions",
+    "Lowercase conversion and special-character cleanup preserving apostrophes, !, ?, negation words, and pronouns",
+    "Collapse repeated punctuation and whitespace",
+    "Remove cross-class conflicting statements and exact cleaned-text duplicates",
+    "Stratified 80/20 train/test split (random_state=42)"
+  ],
+  "oversampling_before_split": false,
+  "train_only_tfidf_vocab_size": 5000,
+  "output_files": {
+    "cleaned_dataset": "data\\processed\\mental_health\\cleaned_mental_health_data.csv",
+    "X_train": "data\\processed\\mental_health\\X_train.csv",
+    "X_test": "data\\processed\\mental_health\\X_test.csv",
+    "y_train": "data\\processed\\mental_health\\y_train.csv",
+    "y_test": "data\\processed\\mental_health\\y_test.csv",
+    "class_distribution_report": "results\\mental_health\\class_distribution_report.csv",
+    "dataset_quality_report": "results\\mental_health\\dataset_quality_report.json"
+  }
+}

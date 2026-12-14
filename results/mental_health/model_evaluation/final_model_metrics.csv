@@ -1,0 +1,2 @@
+selected_model,cv_macro_f1,test_accuracy,test_macro_precision,test_macro_recall,test_macro_f1,test_weighted_f1
+Linear SVC,0.7306616068741625,0.7787593246957204,0.7221903017014324,0.7615943958367897,0.7384957836439779,0.7778416297036896

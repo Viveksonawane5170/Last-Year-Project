@@ -1,82 +1,184 @@
 {% extends "base.html" %}
-{% block title %}Brain Stroke{% endblock %}
+{% block title %}Stroke Prediction{% endblock %}
+{% block page_title %}Brain Stroke Risk Prediction{% endblock %}
+{% block page_subtitle %}Clinical, demographic, and lifestyle screening using the threshold-tuned stroke model{% endblock %}
+
 {% block content %}
-    <h1>Brain Stroke Risk Prediction</h1>
+<div class="predict-layout">
+    <!-- Input Form Card -->
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Stroke Screening Form</h3>
+                <p class="card-subtitle">BMI is optional and imputed if left blank</p>
+            </div>
+            <span class="badge badge-info">10 Clinical Inputs</span>
+        </div>
 
-    <form method="POST">
-        <label>Gender
-            <select name="gender">
-                <option value="Male">Male</option>
-                <option value="Female">Female</option>
-            </select>
-        </label>
+        {% if error %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+        {% endif %}
 
-        <label>Age <input type="number" name="age" min="0" max="120" value="{{ form_data.get('age', 45) }}"></label>
+        <form method="POST" data-predict-form>
+            <div class="form-section">
+                <h4 class="form-section-title">Patient Demographics</h4>
+                <div class="form-grid">
+                    <div class="field-group">
+                        <label for="gender">Gender</label>
+                        <select id="gender" name="gender">
+                            <option value="Male" {% if form_data.get('gender', 'Male') == 'Male' %}selected{% endif %}>Male</option>
+                            <option value="Female" {% if form_data.get('gender') == 'Female' %}selected{% endif %}>Female</option>
+                            <option value="Other" {% if form_data.get('gender') == 'Other' %}selected{% endif %}>Other</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label for="age">Age <span class="field-hint">0 – 120 yrs</span></label>
+                        <input id="age" type="number" step="0.1" name="age" min="0" max="120" required value="{{ form_data.get('age', 45) }}">
+                    </div>
+                    <div class="field-group">
+                        <label for="ever_married">Ever Married</label>
+                        <select id="ever_married" name="ever_married">
+                            <option value="Yes" {% if form_data.get('ever_married', 'Yes') == 'Yes' %}selected{% endif %}>Yes</option>
+                            <option value="No" {% if form_data.get('ever_married') == 'No' %}selected{% endif %}>No</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label for="residence_type">Residence Type</label>
+                        <select id="residence_type" name="residence_type">
+                            <option value="Urban" {% if form_data.get('residence_type', 'Urban') == 'Urban' %}selected{% endif %}>Urban</option>
+                            <option value="Rural" {% if form_data.get('residence_type') == 'Rural' %}selected{% endif %}>Rural</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
 
-        <label>Hypertension
-            <select name="hypertension">
-                <option value="0">No</option>
-                <option value="1">Yes</option>
-            </select>
-        </label>
+            <div class="form-section">
+                <h4 class="form-section-title">Medical History</h4>
+                <div class="form-grid">
+                    <div class="field-group">
+                        <label for="hypertension">Hypertension</label>
+                        <select id="hypertension" name="hypertension">
+                            <option value="0" {% if form_data.get('hypertension', '0') == '0' %}selected{% endif %}>No</option>
+                            <option value="1" {% if form_data.get('hypertension') == '1' %}selected{% endif %}>Yes</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label for="heart_disease">Heart Disease</label>
+                        <select id="heart_disease" name="heart_disease">
+                            <option value="0" {% if form_data.get('heart_disease', '0') == '0' %}selected{% endif %}>No</option>
+                            <option value="1" {% if form_data.get('heart_disease') == '1' %}selected{% endif %}>Yes</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
 
-        <label>Heart Disease
-            <select name="heart_disease">
-                <option value="0">No</option>
-                <option value="1">Yes</option>
-            </select>
-        </label>
+            <div class="form-section">
+                <h4 class="form-section-title">Clinical &amp; Lifestyle Metrics</h4>
+                <div class="form-grid">
+                    <div class="field-group">
+                        <label for="avg_glucose_level">Avg Glucose Level <span class="field-hint">mg/dL</span></label>
+                        <input id="avg_glucose_level" type="number" step="0.1" name="avg_glucose_level" min="0" required value="{{ form_data.get('avg_glucose_level', 100) }}">
+                    </div>
+                    <div class="field-group">
+                        <label for="bmi">BMI <span class="field-hint">Optional · kg/m²</span></label>
+                        <input id="bmi" type="number" step="0.1" name="bmi" min="0" placeholder="Leave blank if unknown" value="{{ form_data.get('bmi', 25) }}">
+                    </div>
+                    <div class="field-group">
+                        <label for="work_type">Work Type</label>
+                        <select id="work_type" name="work_type">
+                            <option value="Private" {% if form_data.get('work_type', 'Private') == 'Private' %}selected{% endif %}>Private</option>
+                            <option value="Self-employed" {% if form_data.get('work_type') == 'Self-employed' %}selected{% endif %}>Self-employed</option>
+                            <option value="Govt_job" {% if form_data.get('work_type') == 'Govt_job' %}selected{% endif %}>Govt_job</option>
+                            <option value="children" {% if form_data.get('work_type') == 'children' %}selected{% endif %}>children</option>
+                            <option value="Never_worked" {% if form_data.get('work_type') == 'Never_worked' %}selected{% endif %}>Never_worked</option>
+                        </select>
+                    </div>
+                    <div class="field-group">
+                        <label for="smoking_status">Smoking Status</label>
+                        <select id="smoking_status" name="smoking_status">
+                            <option value="never smoked" {% if form_data.get('smoking_status', 'never smoked') == 'never smoked' %}selected{% endif %}>never smoked</option>
+                            <option value="formerly smoked" {% if form_data.get('smoking_status') == 'formerly smoked' %}selected{% endif %}>formerly smoked</option>
+                            <option value="smokes" {% if form_data.get('smoking_status') == 'smokes' %}selected{% endif %}>smokes</option>
+                            <option value="Unknown" {% if form_data.get('smoking_status') == 'Unknown' %}selected{% endif %}>Unknown</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
 
-        <label>Ever Married
-            <select name="ever_married">
-                <option value="Yes">Yes</option>
-                <option value="No">No</option>
-            </select>
-        </label>
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">
+                    <span class="spinner" aria-hidden="true"></span>
+                    <span>Predict Stroke Risk</span>
+                </button>
+                <a href="{{ url_for('stroke') }}" class="btn btn-outline">Reset</a>
+            </div>
+        </form>
+    </section>
 
-        <label>Work Type
-            <select name="work_type">
-                <option value="Private">Private</option>
-                <option value="Self-employed">Self-employed</option>
-                <option value="Govt_job">Govt_job</option>
-                <option value="children">children</option>
-                <option value="Never_worked">Never_worked</option>
-            </select>
-        </label>
-
-        <label>Residence Type
-            <select name="residence_type">
-                <option value="Urban">Urban</option>
-                <option value="Rural">Rural</option>
-            </select>
-        </label>
-
-        <label>Avg Glucose Level <input type="number" step="0.1" name="avg_glucose_level" value="{{ form_data.get('avg_glucose_level', 100) }}"></label>
-
-        <label>BMI <input type="number" step="0.1" name="bmi" value="{{ form_data.get('bmi', 25) }}"></label>
-
-        <label>Smoking Status
-            <select name="smoking_status">
-                <option value="never smoked">never smoked</option>
-                <option value="formerly smoked">formerly smoked</option>
-                <option value="smokes">smokes</option>
-                <option value="Unknown">Unknown</option>
-            </select>
-        </label>
-
-        <button type="submit">Predict</button>
-    </form>
-
-    {% if error %}
-        <p class="error">{{ error }}</p>
-    {% endif %}
-
-    {% if result %}
-        <div class="result">
-            <p><strong>Prediction:</strong> {{ result.label }}</p>
-            {% if result.confidence %}
-                <p><strong>Confidence:</strong> {{ "%.2f"|format(result.confidence * 100) }}%</p>
+    <!-- Separate Result Card -->
+    <aside class="card result-card {% if result %}{{ 'risk-high' if result.is_high_risk else 'risk-low' }}{% endif %}">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Prediction Result</h3>
+                <p class="card-subtitle">Real-time output from the Stroke pipeline</p>
+            </div>
+            {% if result %}
+            <span class="badge {{ 'badge-warning' if result.is_high_risk else 'badge-success' }}">
+                {{ "High Risk" if result.is_high_risk else "Low Risk" }}
+            </span>
             {% endif %}
         </div>
-    {% endif %}
+
+        {% if result %}
+        <div class="result-status {{ 'risk-high' if result.is_high_risk else 'risk-low' }}">
+            <div>
+                <span style="font-size: 0.76rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em;">Screening Result</span>
+                <h4>{{ result.label }}</h4>
+            </div>
+            <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                {% if result.is_high_risk %}
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+                {% else %}
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+                <polyline points="22 4 12 14.01 9 11.01"/>
+                {% endif %}
+            </svg>
+        </div>
+
+        {% if result.probability is not none %}
+        <div class="prob-meter">
+            <div class="prob-meter-head">
+                <span>Stroke Risk Probability</span>
+                <span>{{ "%.2f"|format(result.probability * 100) }}%</span>
+            </div>
+            <div class="prob-track">
+                <div class="prob-fill {{ 'risk-high' if result.is_high_risk else 'risk-low' }}" style="width: {{ "%.1f"|format(result.probability * 100) }}%;"></div>
+            </div>
+        </div>
+        {% endif %}
+
+        <div class="meta-grid">
+            <div class="meta-box">
+                <span>Probability</span>
+                <strong>{{ "%.2f"|format(result.probability * 100) ~ "%" if result.probability is not none else "—" }}</strong>
+            </div>
+            <div class="meta-box">
+                <span>Confidence</span>
+                <strong>{{ "%.2f"|format(result.confidence * 100) ~ "%" if result.confidence is not none else "—" }}</strong>
+            </div>
+            <div class="meta-box">
+                <span>Decision Threshold</span>
+                <strong>{{ "%.4f"|format(result.threshold) if result.threshold is not none else "—" }}</strong>
+            </div>
+        </div>
+        {% else %}
+        <div class="empty-state">
+            <strong>Awaiting Screening Inputs</strong>
+            <p>Complete the clinical form and click <em>Predict Stroke Risk</em> to view probability, confidence, and tuned threshold details.</p>
+        </div>
+        {% endif %}
+    </aside>
+</div>
 {% endblock %}

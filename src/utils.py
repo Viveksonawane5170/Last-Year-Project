@@ -7,6 +7,7 @@ duplicate save/load/evaluate logic 3 times.
 import os
 import sys
 import dill  # handles saving sklearn Pipelines/vectorizers as well as pickle does
+import joblib
 from sklearn.metrics import (
     accuracy_score,
     precision_score,
@@ -24,7 +25,8 @@ def save_object(file_path, obj):
     """Save any python object (model, vectorizer, preprocessor) to disk."""
     try:
         dir_path = os.path.dirname(file_path)
-        os.makedirs(dir_path, exist_ok=True)
+        if dir_path:
+            os.makedirs(dir_path, exist_ok=True)
         with open(file_path, "wb") as f:
             dill.dump(obj, f)
         logging.info(f"Object saved at {file_path}")
@@ -35,8 +37,12 @@ def save_object(file_path, obj):
 def load_object(file_path):
     """Load a previously saved object (model, vectorizer, preprocessor)."""
     try:
-        with open(file_path, "rb") as f:
-            return dill.load(f)
+        try:
+            with open(file_path, "rb") as f:
+                return dill.load(f)
+        except Exception:
+            # Artifacts saved via joblib (e.g., mental_health Pipeline) fail under dill/pickle
+            return joblib.load(file_path)
     except Exception as e:
         raise CustomException(e, sys)
 

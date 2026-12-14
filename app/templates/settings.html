@@ -1,0 +1,67 @@
+{% extends "base.html" %}
+{% block title %}Settings{% endblock %}
+{% block page_title %}Settings &amp; Artifact Status{% endblock %}
+{% block page_subtitle %}Interface preferences and read-only verification of saved model artifacts{% endblock %}
+
+{% block content %}
+<div class="info-grid">
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Interface Preferences</h3>
+                <p class="card-subtitle">Stored locally in your browser</p>
+            </div>
+        </div>
+        <div class="notif-item" style="padding: 12px 0;">
+            <div>
+                <strong style="display: block; font-size: 0.9rem;">Compact Table &amp; Card Density</strong>
+                <span style="font-size: 0.8rem; color: var(--text-secondary);">Reduce card and table padding for dense screens</span>
+            </div>
+            <input type="checkbox" id="compactToggle" style="width: 20px; height: 20px; accent-color: var(--primary); cursor: pointer;">
+        </div>
+    </section>
+
+    <section class="card">
+        <div class="card-header">
+            <div>
+                <h3 class="card-title">Saved Model Artifacts</h3>
+                <p class="card-subtitle">Read-only check of paths used by PredictPipeline</p>
+            </div>
+        </div>
+        <div class="table-wrap">
+            <table class="data-table">
+                <thead>
+                <tr>
+                    <th>Module</th>
+                    <th>Model File</th>
+                    <th>Preprocessor</th>
+                </tr>
+                </thead>
+                <tbody>
+                {% for mod in ['diabetes', 'stroke', 'mental_health'] %}
+                <tr>
+                    <td><strong>{{ mod.replace('_', ' ')|title }}</strong></td>
+                    <td>
+                        <span class="badge {% if statuses[mod].model_exists %}badge-success{% else %}badge-warning{% endif %}">
+                            {{ "Ready" if statuses[mod].model_exists else "Missing" }}
+                        </span>
+                    </td>
+                    <td>
+                        <span class="badge {% if statuses[mod].preprocessor_exists %}badge-success{% else %}badge-warning{% endif %}">
+                            {% if statuses[mod].bundled_pipeline %}
+                                Bundled Pipeline
+                            {% elif statuses[mod].preprocessor_exists %}
+                                Ready
+                            {% else %}
+                                Missing
+                            {% endif %}
+                        </span>
+                    </td>
+                </tr>
+                {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>
+{% endblock %}

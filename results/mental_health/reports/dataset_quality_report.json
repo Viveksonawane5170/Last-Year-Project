@@ -1,0 +1,25 @@
+{
+  "raw_data_path": "data\\raw\\Mental_health\\mental_health_data.csv.csv",
+  "raw_shape": [
+    53043,
+    3
+  ],
+  "detected_index_columns_dropped": [
+    "Unnamed: 0"
+  ],
+  "text_column": "statement",
+  "target_column": "status",
+  "missing_text_rows_removed": 362,
+  "empty_after_cleaning_removed": 4,
+  "conflicting_unique_raw_statements": 18,
+  "conflicting_unique_cleaned_statements": 27,
+  "conflicting_rows_removed": 72,
+  "duplicate_cleaned_rows_removed": 1668,
+  "cleaned_shape": [
+    50937,
+    3
+  ],
+  "train_test_overlap_count": 0,
+  "cleaned_imbalance_ratio": 17.86,
+  "contamination_limitation": "Multi-source platform style/length differences exist across classes. Exact and conflicting duplicates were removed prior to stratified splitting to prevent train/test text leakage."
+}

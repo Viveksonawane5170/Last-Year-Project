@@ -19,7 +19,7 @@ import pandas as pd
 # These match MODULE_CONFIG in data_ingestion.py.
 DATASETS = {
     "diabetes": {
-        "path": os.path.join("data", "raw", "diabetes", "diabetes_raw.csv"),
+        "path": os.path.join("data", "raw", "diabetes", "diabetes_clean.csv"),
         "target": "Outcome",
         "type": "tabular",
         # In this medical data, 0 is NOT a possible real value for these columns.
@@ -32,10 +32,10 @@ DATASETS = {
         "zero_means_missing": [],
     },
     "mental_health": {
-        "path": os.path.join("data", "raw", "mental_health", "mental_health_raw.csv"),
-        "target": "label",
+        "path": os.path.join("data", "raw", "mental_health", "mental_health_data.csv.csv"),
+        "target": "status",
         "type": "text",
-        "text_column": "text",
+        "text_column": "statement",
     },
 }
 
